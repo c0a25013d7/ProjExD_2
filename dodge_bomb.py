@@ -51,21 +51,56 @@ def gameover(screen: pg.Surface) -> None:
     time.sleep(5)
 
 
+def init_bb_imgs() -> tuple[list[pg.Surface], list[int]]:
+    """
+    戻り値:拡大していく爆弾Surfaceのリストと加速度のリストのタプル
+    """
+    bb_imgs = []
+    for r in range(1, 11):
+        bb_img = pg.Surface((20*r, 20*r))
+        pg.draw.circle(bb_img, (255, 0, 0), (10*r, 10*r), 10*r)
+        bb_img.set_colorkey((0, 0, 0))
+        bb_imgs.append(bb_img)
+    bb_accs = [a for a in range(1, 11)]
+    return bb_imgs, bb_accs
+
+
+def get_kk_imgs() -> dict[tuple[int, int], pg.Surface]:
+    """
+    戻り値:移動量タプルをキー，rotozoomしたこうかとんSurfaceを値とする辞書
+    """
+    kk_img = pg.image.load("fig/3.png")  # 左向き
+    kk_img_r = pg.transform.flip(kk_img, True, False)  # 右向き
+    kk_dict = {
+        ( 0,  0): pg.transform.rotozoom(kk_img, 0, 0.9),     # キー押下がない場合
+        (+5,  0): pg.transform.rotozoom(kk_img_r, 0, 0.9),   # 右
+        (+5, -5): pg.transform.rotozoom(kk_img_r, 45, 0.9),  # 右上
+        ( 0, -5): pg.transform.rotozoom(kk_img_r, 90, 0.9),  # 上
+        (-5, -5): pg.transform.rotozoom(kk_img, -45, 0.9),   # 左上
+        (-5,  0): pg.transform.rotozoom(kk_img, 0, 0.9),     # 左
+        (-5, +5): pg.transform.rotozoom(kk_img, 45, 0.9),    # 左下
+        ( 0, +5): pg.transform.rotozoom(kk_img_r, -90, 0.9), # 下
+        (+5, +5): pg.transform.rotozoom(kk_img_r, -45, 0.9), # 右下
+    }
+    return kk_dict
+
+
 def main():
     pg.display.set_caption("逃げろ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
     bg_img = pg.image.load("fig/pg_bg.jpg")
-    kk_img = pg.transform.rotozoom(pg.image.load("fig/3.png"), 0, 0.9)
+    kk_imgs = get_kk_imgs()
+    kk_img = kk_imgs[(0, 0)]
     kk_rct = kk_img.get_rect()
     kk_rct.center = 300, 200
-    bb_img = pg.surface.Surface((20, 20))  # 空のSurfaceを作る
-    pg.draw.circle(bb_img, (255, 0, 0), (10, 10), 10)  # 赤い円を描く
-    bb_img.set_colorkey((0, 0, 0))  # 黒色を透過色にする
+    bb_imgs, bb_accs = init_bb_imgs()
+    bb_img = bb_imgs[0]
     bb_rct = bb_img.get_rect()  # 爆弾のRectを取得
     bb_rct.centerx = random.randint(0, WIDTH)  # 爆弾の初期横位置
     bb_rct.centery = random.randint(0, HEIGHT)  # 爆弾の初期縦位置
     vx, vy = +5, +5  # 爆弾の速度
     clock = pg.time.Clock()
+    tmr = 0
     while True:
         for event in pg.event.get():
             if event.type == pg.QUIT:
@@ -85,8 +120,18 @@ def main():
         kk_rct.move_ip(sum_mv)
         if check_bound(kk_rct) != (True, True):  # こうかとんが画面外に出たら
             kk_rct.move_ip(-sum_mv[0], -sum_mv[1])  # 逆方向に移動する
+        kk_img = kk_imgs[tuple(sum_mv)]  # 移動方向に応じた画像
         screen.blit(kk_img, kk_rct)
-        bb_rct.move_ip(vx, vy)  # 爆弾の移動
+
+        stage = min(tmr // 500, 9)  # 時間に応じた段階
+        bb_img = bb_imgs[stage]
+        center = bb_rct.center  # 拡大前の中心を保存
+        bb_rct.width = bb_img.get_rect().width  # 大きさ変更をRectに反映
+        bb_rct.height = bb_img.get_rect().height
+        bb_rct.center = center  # 中心を元に戻す
+        avx = vx * bb_accs[stage]
+        avy = vy * bb_accs[stage]
+        bb_rct.move_ip(avx, avy)  # 爆弾の移動
         yoko, tate = check_bound(bb_rct)
         if not yoko:  # 横方向のはみ出し判定
             vx *= -1
@@ -94,6 +139,7 @@ def main():
             vy *= -1
         screen.blit(bb_img, bb_rct)  # 爆弾の描画
         pg.display.update()
+        tmr += 1
         clock.tick(50)
 
 
