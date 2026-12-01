@@ -1,8 +1,10 @@
+import math
 import os
+import random
 import sys
 import time
+
 import pygame as pg
-import random
 
 WIDTH, HEIGHT = 1100, 650
 DELTA = {
@@ -57,8 +59,8 @@ def init_bb_imgs() -> tuple[list[pg.Surface], list[int]]:
     """
     bb_imgs = []
     for r in range(1, 11):
-        bb_img = pg.Surface((20*r, 20*r))
-        pg.draw.circle(bb_img, (255, 0, 0), (10*r, 10*r), 10*r)
+        bb_img = pg.Surface((20 * r, 20 * r))
+        pg.draw.circle(bb_img, (255, 0, 0), (10 * r, 10 * r), 10 * r)
         bb_img.set_colorkey((0, 0, 0))
         bb_imgs.append(bb_img)
     bb_accs = [a for a in range(1, 11)]
@@ -72,17 +74,32 @@ def get_kk_imgs() -> dict[tuple[int, int], pg.Surface]:
     kk_img = pg.image.load("fig/3.png")  # 左向き
     kk_img_r = pg.transform.flip(kk_img, True, False)  # 右向き
     kk_dict = {
-        ( 0,  0): pg.transform.rotozoom(kk_img, 0, 0.9),     # キー押下がない場合
-        (+5,  0): pg.transform.rotozoom(kk_img_r, 0, 0.9),   # 右
+        (0, 0): pg.transform.rotozoom(kk_img, 0, 0.9),  # キー押下がない場合
+        (+5, 0): pg.transform.rotozoom(kk_img_r, 0, 0.9),  # 右
         (+5, -5): pg.transform.rotozoom(kk_img_r, 45, 0.9),  # 右上
-        ( 0, -5): pg.transform.rotozoom(kk_img_r, 90, 0.9),  # 上
-        (-5, -5): pg.transform.rotozoom(kk_img, -45, 0.9),   # 左上
-        (-5,  0): pg.transform.rotozoom(kk_img, 0, 0.9),     # 左
-        (-5, +5): pg.transform.rotozoom(kk_img, 45, 0.9),    # 左下
-        ( 0, +5): pg.transform.rotozoom(kk_img_r, -90, 0.9), # 下
-        (+5, +5): pg.transform.rotozoom(kk_img_r, -45, 0.9), # 右下
+        (0, -5): pg.transform.rotozoom(kk_img_r, 90, 0.9),  # 上
+        (-5, -5): pg.transform.rotozoom(kk_img, -45, 0.9),  # 左上
+        (-5, 0): pg.transform.rotozoom(kk_img, 0, 0.9),  # 左
+        (-5, +5): pg.transform.rotozoom(kk_img, 45, 0.9),  # 左下
+        (0, +5): pg.transform.rotozoom(kk_img_r, -90, 0.9),  # 下
+        (+5, +5): pg.transform.rotozoom(kk_img_r, -45, 0.9),  # 右下
     }
     return kk_dict
+
+
+def calc_orientation(org: pg.Rect, dst: pg.Rect,
+                     current_xy: tuple[float, float]) -> tuple[float, float]:
+    """
+    引数:爆弾Rect，こうかとんRect，現在の速度ベクトル
+    戻り値:こうかとんに向かう速度ベクトル(ノルムは√50)
+    距離が300未満の場合は現在の速度ベクトルをそのまま返す(慣性)
+    """
+    dx, dy = dst.centerx - org.centerx, dst.centery - org.centery
+    norm = math.hypot(dx, dy)
+    if norm < 300:  # 近すぎる場合は慣性で移動
+        return current_xy
+    scale = math.sqrt(50) / norm  # ノルムが√50になるよう正規化
+    return dx * scale, dy * scale
 
 
 def main():
@@ -99,6 +116,7 @@ def main():
     bb_rct.centerx = random.randint(0, WIDTH)  # 爆弾の初期横位置
     bb_rct.centery = random.randint(0, HEIGHT)  # 爆弾の初期縦位置
     vx, vy = +5, +5  # 爆弾の速度
+    coasting = False  # 慣性移動中かどうか
     clock = pg.time.Clock()
     tmr = 0
     while True:
@@ -118,7 +136,7 @@ def main():
                 sum_mv[0] += mv[0]  # 横
                 sum_mv[1] += mv[1]  # 縦
         kk_rct.move_ip(sum_mv)
-        if check_bound(kk_rct) != (True, True):  # こうかとんが画面外に出たら
+        if not all(check_bound(kk_rct)):  # こうかとんが画面外に出たら
             kk_rct.move_ip(-sum_mv[0], -sum_mv[1])  # 逆方向に移動する
         kk_img = kk_imgs[tuple(sum_mv)]  # 移動方向に応じた画像
         screen.blit(kk_img, kk_rct)
@@ -129,14 +147,20 @@ def main():
         bb_rct.width = bb_img.get_rect().width  # 大きさ変更をRectに反映
         bb_rct.height = bb_img.get_rect().height
         bb_rct.center = center  # 中心を元に戻す
+        if not coasting:
+            new_xy = calc_orientation(bb_rct, kk_rct, (vx, vy))  # 追従方向
+            coasting = new_xy == (vx, vy)  # 慣性になったら壁に当たるまで直進
+            vx, vy = new_xy
         avx = vx * bb_accs[stage]
         avy = vy * bb_accs[stage]
         bb_rct.move_ip(avx, avy)  # 爆弾の移動
         yoko, tate = check_bound(bb_rct)
         if not yoko:  # 横方向のはみ出し判定
             vx *= -1
+            coasting = False  # 壁に当たったら追従再開
         if not tate:  # 縦方向のはみ出し判定
             vy *= -1
+            coasting = False
         screen.blit(bb_img, bb_rct)  # 爆弾の描画
         pg.display.update()
         tmr += 1
