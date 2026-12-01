@@ -1,5 +1,6 @@
 import os
 import sys
+import time
 import pygame as pg
 import random
 
@@ -12,6 +13,7 @@ DELTA = {
 }
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
+
 def check_bound(rct: pg.Rect) -> tuple[bool, bool]:
     """
     引数:こうかとんRectかばくだんRect
@@ -19,65 +21,79 @@ def check_bound(rct: pg.Rect) -> tuple[bool, bool]:
     画面内ならTrue,画面外ならFalse
     """
     yoko, tate = True, True
-    if rct.left < 0 or WIDTH < rct.right: # 横方向判定
+    if rct.left < 0 or WIDTH < rct.right:  # 横方向判定
         yoko = False
-    if rct.top < 0 or HEIGHT < rct.bottom: # 縦方向判定
+    if rct.top < 0 or HEIGHT < rct.bottom:  # 縦方向判定
         tate = False
     return yoko, tate
-     
+
+
+def gameover(screen: pg.Surface) -> None:
+    """
+    引数:画面Surface
+    ブラックアウトし，泣いているこうかとんとGame Overを5秒間表示する
+    """
+    black = pg.Surface((WIDTH, HEIGHT))  # 黒い矩形用のSurface
+    pg.draw.rect(black, (0, 0, 0), (0, 0, WIDTH, HEIGHT))
+    black.set_alpha(200)  # 透明度設定
+
+    font = pg.font.Font(None, 100)
+    txt = font.render("Game Over", True, (255, 255, 255))
+    txt_rct = txt.get_rect(center=(WIDTH // 2, HEIGHT // 2))
+    black.blit(txt, txt_rct)
+
+    cry_img = pg.image.load("fig/8.png")  # 泣いているこうかとん
+    for x in (txt_rct.left - 80, txt_rct.right + 80):  # 文字の左右に配置
+        black.blit(cry_img, cry_img.get_rect(center=(x, HEIGHT // 2)))
+
+    screen.blit(black, (0, 0))
+    pg.display.update()
+    time.sleep(5)
+
+
 def main():
     pg.display.set_caption("逃げろ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
-    bg_img = pg.image.load("fig/pg_bg.jpg")    
+    bg_img = pg.image.load("fig/pg_bg.jpg")
     kk_img = pg.transform.rotozoom(pg.image.load("fig/3.png"), 0, 0.9)
     kk_rct = kk_img.get_rect()
     kk_rct.center = 300, 200
-    bb_img = pg.surface.Surface((20, 20)) # 空のSurfaceを作る
-    pg.draw.circle(bb_img, (255, 0, 0), (10, 10), 10) # 赤い円を描く
-    bb_img.set_colorkey((0, 0, 0)) # 黒色を透過色にする
-    bb_rct = bb_img.get_rect() #  爆弾のRectを取得
-    bb_rct.centerx = random.randint(0, WIDTH) #爆弾の初期横位置
-    bb_rct.centery = random.randint(0, HEIGHT) #爆弾の初期縦位置
-    vx, vy = +5, +5 #爆弾の速度
+    bb_img = pg.surface.Surface((20, 20))  # 空のSurfaceを作る
+    pg.draw.circle(bb_img, (255, 0, 0), (10, 10), 10)  # 赤い円を描く
+    bb_img.set_colorkey((0, 0, 0))  # 黒色を透過色にする
+    bb_rct = bb_img.get_rect()  # 爆弾のRectを取得
+    bb_rct.centerx = random.randint(0, WIDTH)  # 爆弾の初期横位置
+    bb_rct.centery = random.randint(0, HEIGHT)  # 爆弾の初期縦位置
+    vx, vy = +5, +5  # 爆弾の速度
     clock = pg.time.Clock()
-    tmr = 0
     while True:
         for event in pg.event.get():
-            if event.type == pg.QUIT: 
+            if event.type == pg.QUIT:
                 return
 
-        if kk_rct.colliderect(bb_rct): #こうかとんと爆弾が重なったら
-            print("ゲームオーバー")
+        if kk_rct.colliderect(bb_rct):  # こうかとんと爆弾が重なったら
+            gameover(screen)
             return
-        screen.blit(bg_img, [0, 0]) 
+        screen.blit(bg_img, [0, 0])
 
         key_lst = pg.key.get_pressed()
         sum_mv = [0, 0]
-        # if key_lst[pg.K_UP]:
-        #     sum_mv[1] -= 5
-        # if key_lst[pg.K_DOWN]:
-        #     sum_mv[1] += 5
-        # if key_lst[pg.K_LEFT]:
-        #     sum_mv[0] -= 5
-        # if key_lst[pg.K_RIGHT]:
-        #     sum_mv[0] += 5
         for key, mv in DELTA.items():
             if key_lst[key]:
-                sum_mv[0] += mv[0] #横
-                sum_mv[1] += mv[1] #縦
+                sum_mv[0] += mv[0]  # 横
+                sum_mv[1] += mv[1]  # 縦
         kk_rct.move_ip(sum_mv)
-        if check_bound(kk_rct) != (True, True): # こうかとんが画面外に出たら
-            kk_rct.move_ip(-sum_mv[0], -sum_mv[1]) # 逆方向に移動する   
+        if check_bound(kk_rct) != (True, True):  # こうかとんが画面外に出たら
+            kk_rct.move_ip(-sum_mv[0], -sum_mv[1])  # 逆方向に移動する
         screen.blit(kk_img, kk_rct)
-        bb_rct.move_ip(vx, vy) #爆弾の移動
+        bb_rct.move_ip(vx, vy)  # 爆弾の移動
         yoko, tate = check_bound(bb_rct)
-        if not tate: #縦方向のはみ出し判定
-            vy *= -1 #速度の向きを反転
-        if not yoko: #横方向のはみ出し判定
-            vx *= -1 #速度の向きを反転
-        screen.blit(bb_img, bb_rct) #爆弾の描画
+        if not yoko:  # 横方向のはみ出し判定
+            vx *= -1
+        if not tate:  # 縦方向のはみ出し判定
+            vy *= -1
+        screen.blit(bb_img, bb_rct)  # 爆弾の描画
         pg.display.update()
-        tmr += 1
         clock.tick(50)
 
 
