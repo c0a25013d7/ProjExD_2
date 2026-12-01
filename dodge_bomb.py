@@ -33,7 +33,7 @@ def check_bound(rct: pg.Rect) -> tuple[bool, bool]:
 def gameover(screen: pg.Surface) -> None:
     """
     引数:画面Surface
-    ブラックアウトし，泣いているこうかとんとGame Overを5秒間表示する
+    ブラックアウトし,泣いているこうかとんとGame Overを5秒間表示する
     """
     black = pg.Surface((WIDTH, HEIGHT))  # 黒い矩形用のSurface
     pg.draw.rect(black, (0, 0, 0), (0, 0, WIDTH, HEIGHT))
@@ -69,7 +69,7 @@ def init_bb_imgs() -> tuple[list[pg.Surface], list[int]]:
 
 def get_kk_imgs() -> dict[tuple[int, int], pg.Surface]:
     """
-    戻り値:移動量タプルをキー，rotozoomしたこうかとんSurfaceを値とする辞書
+    戻り値:移動量タプルをキー,rotozoomしたこうかとんSurfaceを値とする辞書
     """
     kk_img = pg.image.load("fig/3.png")  # 左向き
     kk_img_r = pg.transform.flip(kk_img, True, False)  # 右向き
@@ -90,7 +90,7 @@ def get_kk_imgs() -> dict[tuple[int, int], pg.Surface]:
 def calc_orientation(org: pg.Rect, dst: pg.Rect,
                      current_xy: tuple[float, float]) -> tuple[float, float]:
     """
-    引数:爆弾Rect，こうかとんRect，現在の速度ベクトル
+    引数:爆弾Rect,こうかとんRect,現在の速度ベクトル
     戻り値:こうかとんに向かう速度ベクトル(ノルムは√50)
     距離が300未満の場合は現在の速度ベクトルをそのまま返す(慣性)
     """
