@@ -19,7 +19,7 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 def check_bound(rct: pg.Rect) -> tuple[bool, bool]:
     """
     引数:こうかとんRectかばくだんRect
-    戻り値:タプル（横方向判定結果，縦方向判定結果）
+    戻り値:タプル（横方向判定結果,縦方向判定結果）
     画面内ならTrue,画面外ならFalse
     """
     yoko, tate = True, True
